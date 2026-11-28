@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const mongoose = require('mongoose');
@@ -295,7 +295,26 @@ app.get('/track/click/:token/:linkId', async (req, res) => {
   } catch (e) { console.error('[tracking] click:', e.message); res.status(500).send('Unable to process tracked link.'); }
 });
 app.get('/track/ping', (req, res) => res.type('text/plain').set('Cache-Control','no-store').send('BlueCode OS tracking endpoint is reachable.'));
-app.get('/api/tracking/diagnostics', (req, res) => res.json({ ok: true, publicTrackingUrl: BASE(), pixelExample: `${BASE()}/track/open/{token}.gif`, clickExample: `${BASE()}/track/click/{token}/{linkId}` }));
+app.get('/api/tracking/diagnostics', (req, res) => {
+  const base = BASE();
+  let parsed = null;
+  try { parsed = new URL(base); } catch {}
+  const hostname = String(parsed?.hostname || '').toLowerCase();
+  const isLocalhost = ['localhost', '127.0.0.1', '::1'].includes(hostname);
+  const trackingReady = parsed?.protocol === 'https:' && !isLocalhost;
+  const warning = trackingReady
+    ? 'Public HTTPS tracking URL is configured. Send a NEW test email to validate pixel requests.'
+    : 'Open tracking will not work reliably from Gmail while this URL is localhost or non-HTTPS. Set PUBLIC_TRACKING_URL to a publicly reachable HTTPS URL (for example, your ngrok HTTPS forwarding URL), then restart the server and send a NEW email.';
+  res.json({
+    ok: true,
+    publicTrackingUrl: base,
+    trackingReady,
+    isLocalhost,
+    warning,
+    pixelExample: `${base}/track/open/{token}.gif`,
+    clickExample: `${base}/track/click/{token}/{linkId}`
+  });
+});
 app.get('/health', (req, res) => res.json({ ok: true, service: 'bluecode-os-email-lifecycle' }));
 
 // Development poller: processes each connected account. Use a durable job queue in production.
